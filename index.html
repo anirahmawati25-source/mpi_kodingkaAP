@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MPI — Algoritma | Koding dan Kecerdasan Artifisial</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+  :root{
+    --bg-void:#070b14;
+    --bg-panel:#0d1422;
+    --bg-panel-2:#121b2e;
+    --line:#1e293f;
+    --line-soft:#16213380;
+    --cyan:#5eead4;
+    --cyan-dim:#5eead455;
+    --violet:#a78bfa;
+    --amber:#fbbf24;
+    --rose:#fb7185;
+    --text-hi:#eef2ff;
+    --text-mid:#9aa7c7;
+    --text-low:#5b6788;
+    --grad-accent: linear-gradient(135deg,#5eead4 0%, #a78bfa 100%);
+    --font-display:'Space Grotesk', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{
+    background:var(--bg-void);
+    color:var(--text-hi);
+    font-family:var(--font-display);
+    overflow:hidden;
+    height:100%;
+    width:100%;
+  }
+
+  /* ===== Background: transparent circuit theme ===== */
+  #bg-layer{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(ellipse 80% 60% at 15% 10%, #1a2f4a55 0%, transparent 55%),
+      radial-gradient(ellipse 70% 50% at 90% 85%, #2a1f4a4a 0%, transparent 55%),
+      var(--bg-void);
+  }
+  #bg-layer svg{position:absolute; inset:0; width:100%; height:100%; opacity:0.6;}
+  .grid-line{stroke:var(--line); stroke-width:1;}
+  .circuit-path{fill:none; stroke:var(--cyan); stroke-width:1.6; opacity:0.45;}
+  .circuit-path.violet{stroke:var(--violet);}
+  .circuit-node{fill:var(--bg-void); stroke:var(--cyan); stroke-width:1.6; opacity:0.7;}
+  .circuit-node.violet{stroke:var(--violet);}
+
+  /* ===== App Shell ===== */
+  #app{
+    position:relative; z-index:1;
+    width:100vw; height:100vh;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #stage-wrap{
+    position:relative;
+    width:min(100vw, 177.78vh);
+    height:min(100vh, 56.25vw);
+    background:transparent;
+    box-shadow:0 0 0 1px var(--line), 0 40px 100px -20px #000a;
+    overflow:hidden;
+    border-radius:6px;
+  }
+  #stage-bg{
+    position:absolute; inset:0; z-index:0;
+    background:
+      radial-gradient(ellipse 80% 60% at 15% 10%, #1a2f4a70 0%, transparent 55%),
+      radial-gradient(ellipse 70% 50% at 90% 85%, #2a1f4a66 0%, transparent 55%),
+      var(--bg-panel);
+  }
+  #stage-bg svg{position:absolute; inset:0; width:100%; height:100%; opacity:0.65;}
+
+  .slide{
+    position:absolute; inset:0;
+    display:none;
+    flex-direction:column;
+    padding: 9.5% 5.5% 11%;
+    opacity:0;
+    transform:translateX(24px);
+    transition:opacity .45s ease, transform .45s ease;
+  }
+  .slide.active{display:flex; opacity:1; transform:translateX(0);}
+  .slide.leaving{opacity:0; transform:translateX(-24px);}
+
+  /* ===== Top chrome ===== */
+  .chrome-top{
+    position:absolute; top:0; left:0; right:0;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:1.6% 5.5% 0;
+    z-index:5;
+    font-family:var(--font-mono);
+    font-size:clamp(9px,0.9vw,12px);
+    color:var(--text-low);
+    letter-spacing:0.06em;
+  }
+  .chrome-top .tag{
+    display:flex; align-items:center; gap:8px;
+  }
+  .chrome-top .dot{width:6px;height:6px;border-radius:50%;background:var(--cyan); box-shadow:0 0 8px var(--cyan);}
+
+  /* progress bar */
+  #progress-track{
+    position:absolute; top:0; left:0; right:0; height:3px; background:var(--line); z-index:6;
+  }
+  #progress-fill{
+    height:100%; width:0%; background:var(--grad-accent);
+    transition:width .4s ease;
+  }
+
+  /* ===== Bottom nav ===== */
+  .chrome-bottom{
+    position:absolute; bottom:0; left:0; right:0;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 4%; height:8%;
+    background:linear-gradient(to top, #060a12 0%, transparent 100%);
+    z-index:5;
+  }
+  .nav-btn{
+    display:flex; align-items:center; gap:6px;
+    background:var(--bg-panel-2); border:1px solid var(--line);
+    color:var(--text-mid); font-family:var(--font-mono);
+    font-size:clamp(10px,0.95vw,13px);
+    padding:0.5em 1.1em; border-radius:6px; cursor:pointer;
+    transition:all .2s ease;
+  }
+  .nav-btn:hover:not(:disabled){border-color:var(--cyan); color:var(--cyan); transform:translateY(-1px);}
+  .nav-btn:disabled{opacity:0.3; cursor:not-allowed;}
+  .nav-btn:active:not(:disabled){transform:translateY(0);}
+
+  #slide-dots{display:flex; gap:6px; align-items:center;}
+  .dot-item{
+    width:7px; height:7px; border-radius:50%; background:var(--line);
+    cursor:pointer; transition:all .25s ease; border:1px solid transparent;
+  }
+  .dot-item.done{background:var(--cyan); opacity:0.55;}
+  .dot-item.current{background:var(--cyan); width:20px; border-radius:4px; opacity:1; box-shadow:0 0 10px var(--cyan-dim);}
+
+  #slide-counter{font-family:var(--font-mono); font-size:clamp(10px,0.9vw,13px); color:var(--text-low);}
+
+  /* ===== Typography helpers ===== */
+  .eyebrow{
+    font-family:var(--font-mono); font-size:clamp(10px,0.95vw,13px);
+    color:var(--cyan); letter-spacing:0.14em; text-transform:uppercase;
+    display:flex; align-items:center; gap:10px; margin-bottom:1.1%;
+  }
+  .eyebrow::before{content:''; width:22px; height:1px; background:var(--cyan);}
+  h1.slide-title{
+    font-size:clamp(22px, 2.6vw, 42px); font-weight:700; line-height:1.15;
+    color:var(--text-hi); letter-spacing:-0.01em;
+  }
+  h2.slide-title{
+    font-size:clamp(18px, 2.1vw, 32px); font-weight:700; line-height:1.2;
+    color:var(--text-hi);
+  }
+  .accent-text{
+    background:var(--grad-accent); -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  p.lead{font-size:clamp(12px,1.05vw,16px); color:var(--text-mid); line-height:1.6; max-width:62ch;}
+
+  ::-webkit-scrollbar{width:6px;}
+  ::-webkit-scrollbar-thumb{background:var(--line); border-radius:3px;}
+
+  .code-chip{
+    font-family:var(--font-mono); background:var(--bg-panel-2); border:1px solid var(--line);
+    border-radius:4px; padding:0.1em 0.5em; color:var(--cyan); font-size:0.95em;
+  }
+
+  .glass-card{
+    background:linear-gradient(145deg, #0f1828aa, #0d1422cc);
+    border:1px solid var(--line); border-radius:10px;
+    backdrop-filter:blur(2px);
+  }
+
+  /* fade-in helper for content reveals */
+  .reveal{opacity:0; transform:translateY(10px); transition:opacity .5s ease, transform .5s ease;}
+  .reveal.shown{opacity:1; transform:translateY(0);}
+
+  button{font-family:inherit;}
+</style>
+</head>
+<body>
+
+<div id="bg-layer"></div>
+
+<div id="app">
+  <div id="stage-wrap">
+    <div id="stage-bg">
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+        <g class="grid-line" opacity="0.5">
+          <line x1="0" y1="150" x2="1600" y2="150"/>
+          <line x1="0" y1="450" x2="1600" y2="450"/>
+          <line x1="0" y1="750" x2="1600" y2="750"/>
+          <line x1="400" y1="0" x2="400" y2="900"/>
+          <line x1="800" y1="0" x2="800" y2="900"/>
+          <line x1="1200" y1="0" x2="1200" y2="900"/>
+        </g>
+        <path class="circuit-path" d="M0,120 L180,120 L180,40 L520,40 L520,160 L760,160"/>
+        <path class="circuit-path violet" d="M1600,200 L1380,200 L1380,320 L1040,320 L1040,180 L860,180"/>
+        <path class="circuit-path" d="M0,820 L240,820 L240,700 L600,700 L600,840 L900,840"/>
+        <path class="circuit-path violet" d="M1600,760 L1320,760 L1320,640 L980,640 L980,820 L760,820"/>
+        <path class="circuit-path" d="M120,900 L120,560 L40,560"/>
+        <path class="circuit-path violet" d="M1480,0 L1480,260 L1560,260"/>
+        <circle class="circuit-node" cx="180" cy="120" r="4"/>
+        <circle class="circuit-node" cx="520" cy="40" r="4"/>
+        <circle class="circuit-node violet" cx="1380" cy="200" r="4"/>
+        <circle class="circuit-node violet" cx="1040" cy="320" r="4"/>
+        <circle class="circuit-node" cx="240" cy="820" r="4"/>
+        <circle class="circuit-node violet" cx="1320" cy="760" r="4"/>
+        <circle class="circuit-node" cx="600" cy="700" r="4"/>
+        <circle class="circuit-node violet" cx="980" cy="640" r="4"/>
+        <!-- AI / coding motif: binary + node-network accents -->
+        <text x="660" y="118" font-family="JetBrains Mono" font-size="13" fill="#5eead4" opacity="0.5">01001</text>
+        <text x="1130" y="380" font-family="JetBrains Mono" font-size="13" fill="#a78bfa" opacity="0.5">{ }</text>
+        <text x="260" y="640" font-family="JetBrains Mono" font-size="13" fill="#5eead4" opacity="0.5">&lt;/&gt;</text>
+        <text x="1180" y="760" font-family="JetBrains Mono" font-size="13" fill="#a78bfa" opacity="0.5">10110</text>
+        <g opacity="0.55">
+          <circle cx="1460" cy="470" r="3" fill="#5eead4"/>
+          <circle cx="1500" cy="440" r="3" fill="#5eead4"/>
+          <circle cx="1500" cy="500" r="3" fill="#5eead4"/>
+          <circle cx="1540" cy="470" r="3" fill="#5eead4"/>
+          <line x1="1460" y1="470" x2="1500" y2="440" stroke="#5eead4" stroke-width="1"/>
+          <line x1="1460" y1="470" x2="1500" y2="500" stroke="#5eead4" stroke-width="1"/>
+          <line x1="1500" y1="440" x2="1540" y2="470" stroke="#5eead4" stroke-width="1"/>
+          <line x1="1500" y1="500" x2="1540" y2="470" stroke="#5eead4" stroke-width="1"/>
+        </g>
+      </svg>
+    </div>
+    <div id="progress-track"><div id="progress-fill"></div></div>
+    <div class="chrome-top">
+      <div class="tag"><span class="dot"></span> KODING &amp; KECERDASAN ARTIFISIAL · FASE E</div>
+      <div class="tag">MODUL 01 — ALGORITMA</div>
+    </div>
+
+    <!-- ============ SLIDES INJECTED BELOW ============ -->
+    <div id="slides-root"></div>
+
+    <div class="chrome-bottom">
+      <button class="nav-btn" id="btn-prev">‹ Sebelumnya</button>
+      <div id="slide-dots"></div>
+      <div style="display:flex; align-items:center; gap:14px;">
+        <span id="slide-counter">01 / 12</span>
+        <button class="nav-btn" id="btn-next">Selanjutnya ›</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// SLIDES CONTENT — MPI Algoritma | Koding & Kecerdasan Artifisial Fase E
+// Penulis materi: Ani Rahmawati, S.Kom
+// =====================================================================
+
+const SLIDES = [];
+
+// ---------- SLIDE 1 : COVER ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center; gap:1.4%;">
+  <div class="eyebrow">Modul Pembelajaran Interaktif · H5P</div>
+  <h1 class="slide-title" style="font-size:clamp(28px,3.6vw,54px);">
+    Mengenal <span class="accent-text">Algoritma</span><br/>dalam Koding &amp; Kecerdasan Artifisial
+  </h1>
+  <p class="lead" style="margin-top:0.6%;">
+    Memahami konsep, struktur dasar, dan penerapan algoritma dalam program komputer
+    melalui pembelajaran interaktif yang menarik dan menyenangkan.
+  </p>
+
+  <div style="display:flex; gap:14px; margin-top:2.2%; flex-wrap:wrap;">
+    <div class="glass-card" style="padding:0.9% 1.4%; display:flex; align-items:center; gap:10px;">
+      <span style="font-family:var(--font-mono); color:var(--cyan); font-size:clamp(10px,0.9vw,13px);">FASE</span>
+      <span style="font-weight:600; font-size:clamp(11px,1vw,14px);">E · Kelas X</span>
+    </div>
+    <div class="glass-card" style="padding:0.9% 1.4%; display:flex; align-items:center; gap:10px;">
+      <span style="font-family:var(--font-mono); color:var(--violet); font-size:clamp(10px,0.9vw,13px);">MAPEL</span>
+      <span style="font-weight:600; font-size:clamp(11px,1vw,14px);">Koding dan Kecerdasan Artifisial</span>
+    </div>
+    <div class="glass-card" style="padding:0.9% 1.4%; display:flex; align-items:center; gap:10px;">
+      <span style="font-family:var(--font-mono); color:var(--amber); font-size:clamp(10px,0.9vw,13px);">PENYUSUN</span>
+      <span style="font-weight:600; font-size:clamp(11px,1vw,14px);">Ani Rahmawati, S.Kom</span>
+    </div>
+  </div>
+
+  <div style="position:absolute; right:5.5%; bottom:14%; opacity:0.9;">
+    <svg width="180" height="180" viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="92" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+      <circle cx="100" cy="100" r="92" fill="none" stroke="var(--cyan)" stroke-width="2.5"
+        stroke-dasharray="578" stroke-dashoffset="180" stroke-linecap="round" transform="rotate(-90 100 100)"/>
+      <text x="100" y="92" text-anchor="middle" font-family="JetBrains Mono" font-size="13" fill="#9aa7c7">START</text>
+      <path d="M70,110 L90,130 L132,85" fill="none" stroke="var(--violet)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <p style="position:absolute; bottom:5%; left:5.5%; font-family:var(--font-mono); font-size:clamp(9px,0.85vw,12px); color:var(--text-low);">
+    Geser atau klik "Selanjutnya" untuk memulai →
+  </p>
+</div>
+`);
+
+// ---------- SLIDE 2 : TUJUAN PEMBELAJARAN ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+  <div class="eyebrow">Tujuan Pembelajaran</div>
+  <h2 class="slide-title" style="margin-bottom:2%;">Setelah mempelajari modul ini, kamu akan mampu:</h2>
+
+  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:18px;">
+    <div class="glass-card tp-card" style="padding:5% 6%;">
+      <div style="font-family:var(--font-mono); color:var(--cyan); font-size:clamp(20px,2vw,30px); font-weight:700;">01</div>
+      <p style="margin-top:8%; font-size:clamp(11px,1vw,15px); color:var(--text-hi); line-height:1.55;">
+        Menjelaskan <b>pengertian dan ciri-ciri algoritma</b> dengan bahasa sendiri.
+      </p>
+    </div>
+    <div class="glass-card tp-card" style="padding:5% 6%;">
+      <div style="font-family:var(--font-mono); color:var(--violet); font-size:clamp(20px,2vw,30px); font-weight:700;">02</div>
+      <p style="margin-top:8%; font-size:clamp(11px,1vw,15px); color:var(--text-hi); line-height:1.55;">
+        Mengidentifikasi <b>struktur dasar algoritma</b>: sekuensial, percabangan, dan perulangan.
+      </p>
+    </div>
+    <div class="glass-card tp-card" style="padding:5% 6%;">
+      <div style="font-family:var(--font-mono); color:var(--amber); font-size:clamp(20px,2vw,30px); font-weight:700;">03</div>
+      <p style="margin-top:8%; font-size:clamp(11px,1vw,15px); color:var(--text-hi); line-height:1.55;">
+        Menerapkan algoritma ke dalam <b>flowchart</b> dan <b>kode program</b> sederhana.
+      </p>
+    </div>
+  </div>
+
+  <div class="glass-card reveal" id="tp-extra" style="margin-top:2.4%; padding:2% 2.4%; border-left:3px solid var(--cyan);">
+    <p style="font-size:clamp(11px,0.95vw,14px); color:var(--text-mid);">
+      💡 Algoritma adalah <i>fondasi</i> dari setiap program komputer dan sistem kecerdasan artifisial —
+      tanpa langkah logis yang benar, mesin tidak dapat "berpikir" dengan tepat.
+    </p>
+  </div>
+</div>
+`);
+
+// ---------- SLIDE 3 : APA ITU ALGORITMA ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+  <div class="eyebrow">01 · Konsep Dasar</div>
+  <h2 class="slide-title">Apa itu <span class="accent-text">Algoritma</span>?</h2>
+
+  <div style="display:flex; gap:5%; margin-top:2.4%; align-items:center;">
+    <div style="flex:1.1;">
+      <p class="lead">
+        <b style="color:var(--text-hi);">Algoritma</b> adalah kumpulan langkah-langkah logis dan terurut
+        untuk menyelesaikan suatu masalah atau mencapai tujuan tertentu.
+      </p>
+      <div style="margin-top:6%; display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; gap:10px; align-items:flex-start;">
+          <span class="code-chip" style="flex-shrink:0;">①</span>
+          <span style="font-size:clamp(11px,0.95vw,14px); color:var(--text-mid);"><b style="color:var(--text-hi);">Terurut</b> — langkah dikerjakan sesuai urutan tertentu.</span>
+        </div>
+        <div style="display:flex; gap:10px; align-items:flex-start;">
+          <span class="code-chip" style="flex-shrink:0;">②</span>
+          <span style="font-size:clamp(11px,0.95vw,14px); color:var(--text-mid);"><b style="color:var(--text-hi);">Jelas</b> — setiap langkah tidak membingungkan / ambigu.</span>
+        </div>
+        <div style="display:flex; gap:10px; align-items:flex-start;">
+          <span class="code-chip" style="flex-shrink:0;">③</span>
+          <span style="font-size:clamp(11px,0.95vw,14px); color:var(--text-mid);"><b style="color:var(--text-hi);">Berhingga</b> — memiliki awal dan akhir yang pasti.</span>
+        </div>
+        <div style="display:flex; gap:10px; align-items:flex-start;">
+          <span class="code-chip" style="flex-shrink:0;">④</span>
+          <span style="font-size:clamp(11px,0.95vw,14px); color:var(--text-mid);"><b style="color:var(--text-hi);">Efektif</b> — benar-benar menyelesaikan masalah yang dimaksud.</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex:0.9;" class="glass-card">
+      <div style="padding:6%;">
+        <p style="font-family:var(--font-mono); font-size:clamp(10px,0.85vw,12px); color:var(--text-low); margin-bottom:4%;">// analogi-sehari-hari.txt</p>
+        <p style="font-size:clamp(11px,1vw,15px); color:var(--text-hi); line-height:1.7;">
+          🍳 <b>Resep membuat mi instan</b> juga sebuah algoritma:
+        </p>
+        <ol style="margin-top:3%; padding-left:1.2em; display:flex; flex-direction:column; gap:6px;">
+          <li style="font-size:clamp(10.5px,0.92vw,14px); color:var(--text-mid);">Didihkan air</li>
+          <li style="font-size:clamp(10.5px,0.92vw,14px); color:var(--text-mid);">Masukkan mi, masak 3 menit</li>
+          <li style="font-size:clamp(10.5px,0.92vw,14px); color:var(--text-mid);">Tiriskan, campur bumbu</li>
+          <li style="font-size:clamp(10.5px,0.92vw,14px); color:var(--text-mid);">Sajikan</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+`);
+
+// ---------- SLIDE 4 : INTERAKTIF — DRAG SEQUENCE (urutkan langkah algoritma) ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column;">
+  <div class="eyebrow">Aktivitas Interaktif 1 · Susun Urutan</div>
+  <h2 class="slide-title">Urutkan langkah <span class="accent-text">algoritma menyalakan komputer</span></h2>
+  <p class="lead" style="margin-top:0.6%;">Klik kotak secara berurutan sesuai langkah yang benar (dari 1 hingga 4).</p>
+
+  <div id="seq-game" style="flex:1; display:flex; flex-direction:column; justify-content:center; gap:14px; margin-top:1.5%;">
+    <div id="seq-pool" style="display:flex; gap:14px; flex-wrap:wrap; justify-content:center;"></div>
+    <div id="seq-feedback" style="text-align:center; min-height:28px; font-family:var(--font-mono); font-size:clamp(11px,0.95vw,14px);"></div>
+    <div style="display:flex; justify-content:center; gap:12px;">
+      <button class="nav-btn" id="seq-reset" style="display:none;">↺ Ulangi</button>
+    </div>
+  </div>
+</div>
+`);
+
+// ---------- SLIDE 5 : STRUKTUR DASAR — INTRO ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+  <div class="eyebrow">02 · Struktur Dasar Algoritma</div>
+  <h2 class="slide-title">Tiga <span class="accent-text">struktur kontrol</span> utama</h2>
+  <p class="lead" style="margin-top:0.8%;">Hampir semua algoritma — sesederhana apa pun — dibangun dari kombinasi tiga struktur berikut.</p>
+
+  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:2.6%;">
+    <div class="glass-card struct-card" data-target="6" style="padding:5% 5%; cursor:pointer; border-top:3px solid var(--cyan);">
+      <svg width="100%" height="70" viewBox="0 0 140 70"><rect x="35" y="5" width="70" height="18" rx="3" fill="none" stroke="#5eead4" stroke-width="2"/><line x1="70" y1="23" x2="70" y2="32" stroke="#5eead4" stroke-width="2"/><rect x="35" y="32" width="70" height="18" rx="3" fill="none" stroke="#5eead4" stroke-width="2"/><line x1="70" y1="50" x2="70" y2="59" stroke="#5eead4" stroke-width="2" marker-end="url(#arr1)"/><defs><marker id="arr1" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#5eead4"/></marker></defs></svg>
+      <h3 style="margin-top:6%; font-size:clamp(13px,1.15vw,17px); color:var(--text-hi);">Sekuensial</h3>
+      <p style="margin-top:3%; font-size:clamp(10.5px,0.9vw,13px); color:var(--text-mid); line-height:1.5;">Langkah dijalankan berurutan, satu per satu, dari atas ke bawah.</p>
+      <p style="margin-top:5%; font-family:var(--font-mono); font-size:clamp(9.5px,0.82vw,12px); color:var(--cyan);">Pelajari lebih lanjut →</p>
+    </div>
+
+    <div class="glass-card struct-card" data-target="7" style="padding:5% 5%; cursor:pointer; border-top:3px solid var(--violet);">
+      <svg width="100%" height="70" viewBox="0 0 140 70"><polygon points="70,5 105,30 70,55 35,30" fill="none" stroke="#a78bfa" stroke-width="2"/><line x1="105" y1="30" x2="125" y2="30" stroke="#a78bfa" stroke-width="2"/><line x1="35" y1="30" x2="15" y2="30" stroke="#a78bfa" stroke-width="2"/><text x="118" y="20" font-size="8" fill="#a78bfa" font-family="JetBrains Mono">Y</text><text x="18" y="20" font-size="8" fill="#a78bfa" font-family="JetBrains Mono">T</text></svg>
+      <h3 style="margin-top:6%; font-size:clamp(13px,1.15vw,17px); color:var(--text-hi);">Percabangan</h3>
+      <p style="margin-top:3%; font-size:clamp(10.5px,0.9vw,13px); color:var(--text-mid); line-height:1.5;">Memilih jalur berbeda berdasarkan suatu kondisi (IF/ELSE).</p>
+      <p style="margin-top:5%; font-family:var(--font-mono); font-size:clamp(9.5px,0.82vw,12px); color:var(--violet);">Pelajari lebih lanjut →</p>
+    </div>
+
+    <div class="glass-card struct-card" data-target="8" style="padding:5% 5%; cursor:pointer; border-top:3px solid var(--amber);">
+      <svg width="100%" height="70" viewBox="0 0 140 70"><rect x="35" y="20" width="70" height="18" rx="3" fill="none" stroke="#fbbf24" stroke-width="2"/><path d="M105,29 C125,29 125,55 100,55 L75,55" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arr2)"/><defs><marker id="arr2" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#fbbf24"/></marker></defs></svg>
+      <h3 style="margin-top:6%; font-size:clamp(13px,1.15vw,17px); color:var(--text-hi);">Perulangan</h3>
+      <p style="margin-top:3%; font-size:clamp(10.5px,0.9vw,13px); color:var(--text-mid); line-height:1.5;">Mengulang sekumpulan langkah selama kondisi tertentu terpenuhi (LOOP).</p>
+      <p style="margin-top:5%; font-family:var(--font-mono); font-size:clamp(9.5px,0.82vw,12px); color:var(--amber);">Pelajari lebih lanjut →</p>
+    </div>
+  </div>
+  <p style="margin-top:2%; font-family:var(--font-mono); font-size:clamp(9.5px,0.85vw,12px); color:var(--text-low); text-align:center;">Klik salah satu kartu untuk melompat ke penjelasannya, atau lanjut secara berurutan.</p>
+</div>
+`);
+
+// ---------- SLIDE 6 : SEKUENSIAL ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+  <div class="eyebrow" style="color:var(--cyan);"><span style="background:var(--cyan); width:6px; height:6px; display:inline-block; border-radius:50%;"></span> Struktur 1 dari 3</div>
+  <h2 class="slide-title">Struktur <span style="color:var(--cyan);">Sekuensial</span></h2>
+
+  <div style="display:flex; gap:5%; margin-top:2%; align-items:center;">
+    <div style="flex:1;">
+      <p class="lead">Setiap instruksi dieksekusi <b style="color:var(--text-hi);">satu kali, berurutan</b>, tanpa ada yang dilompati atau diulang.</p>
+      <div class="glass-card" style="margin-top:6%; padding:5%; font-family:var(--font-mono); font-size:clamp(10.5px,0.95vw,14px); line-height:1.9;">
+        <span style="color:var(--text-low);">1</span>&nbsp;&nbsp;mulai<br/>
+        <span style="color:var(--text-low);">2</span>&nbsp;&nbsp;baca nilai_a<br/>
+        <span style="color:var(--text-low);">3</span>&nbsp;&nbsp;baca nilai_b<br/>
+        <span style="color:var(--text-low);">4</span>&nbsp;&nbsp;hasil ← nilai_a + nilai_b<br/>
+        <span style="color:var(--text-low);">5</span>&nbsp;&nbsp;tampilkan hasil<br/>
+        <span style="color:var(--text-low);">6</span>&nbsp;&nbsp;selesai
+      </div>
+    </div>
+    <div style="flex:0.85; display:flex; flex-direction:column; align-items:center; gap:8px;">
+      ${flowBox('Mulai','#5eead4','oval')}
+      ${flowArrow()}
+      ${flowBox('Baca a, b','#5eead4')}
+      ${flowArrow()}
+      ${flowBox('hasil ← a + b','#5eead4')}
+      ${flowArrow()}
+      ${flowBox('Tampilkan hasil','#5eead4')}
+      ${flowArrow()}
+      ${flowBox('Selesai','#5eead4','oval')}
+    </div>
+  </div>
+</div>
+`);
+
+// ---------- SLIDE 7 : PERCABANGAN ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+  <div class="eyebrow" style="color:var(--violet);"><span style="background:var(--violet); width:6px; height:6px; display:inline-block; border-radius:50%;"></span> Struktur 2 dari 3</div>
+  <h2 class="slide-title">Struktur <span style="color:var(--violet);">Percabangan</span></h2>
+
+  <div style="display:flex; gap:5%; margin-top:2%; align-items:center;">
+    <div style="flex:1;">
+      <p class="lead">Program memilih jalur eksekusi berbeda berdasarkan <b style="color:var(--text-hi);">kondisi benar/salah</b>.</p>
+      <div class="glass-card" style="margin-top:6%; padding:5%; font-family:var(--font-mono); font-size:clamp(10.5px,0.95vw,14px); line-height:1.9;">
+        <span style="color:var(--text-low);">1</span>&nbsp;&nbsp;baca nilai<br/>
+        <span style="color:var(--text-low);">2</span>&nbsp;&nbsp;<span style="color:var(--violet);">jika</span> nilai ≥ 75 <span style="color:var(--violet);">maka</span><br/>
+        <span style="color:var(--text-low);">3</span>&nbsp;&nbsp;&nbsp;&nbsp;tampilkan "Lulus"<br/>
+        <span style="color:var(--text-low);">4</span>&nbsp;&nbsp;<span style="color:var(--violet);">selain itu</span><br/>
+        <span style="color:var(--text-low);">5</span>&nbsp;&nbsp;&nbsp;&nbsp;tampilkan "Belum Lulus"<br/>
+        <span style="color:var(--text-low);">6</span>&nbsp;&nbsp;<span style="color:var(--violet);">akhir jika</span>
+      </div>
+    </div>
+    <div style="flex:0.95; display:flex; flex-direction:column; align-items:center; gap:6px;">
+      ${flowBox('Baca nilai','#a78bfa')}
+      ${flowArrow('#a78bfa')}
+      ${flowDiamond('nilai ≥ 75 ?')}
+      <div style="display:flex; gap:30px; margin-top:4px;">
+        <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
+          <span style="font-family:var(--font-mono); font-size:11px; color:var(--violet);">Ya</span>
+          ${flowBox('Lulus','#a78bfa')}
+        </div>
+        <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
+          <span style="font-family:var(--font-mono); font-size:11px; color:var(--violet);">Tidak</span>
+          ${flowBox('Belum Lulus','#a78bfa')}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+`);
+
+// ---------- SLIDE 8 : PERULANGAN ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+  <div class="eyebrow" style="color:var(--amber);"><span style="background:var(--amber); width:6px; height:6px; display:inline-block; border-radius:50%;"></span> Struktur 3 dari 3</div>
+  <h2 class="slide-title">Struktur <span style="color:var(--amber);">Perulangan</span></h2>
+
+  <div style="display:flex; gap:5%; margin-top:2%; align-items:center;">
+    <div style="flex:1;">
+      <p class="lead">Sekumpulan langkah dijalankan <b style="color:var(--text-hi);">berulang kali</b> selama kondisi masih terpenuhi.</p>
+      <div class="glass-card" style="margin-top:6%; padding:5%; font-family:var(--font-mono); font-size:clamp(10.5px,0.95vw,14px); line-height:1.9;">
+        <span style="color:var(--text-low);">1</span>&nbsp;&nbsp;i ← 1<br/>
+        <span style="color:var(--text-low);">2</span>&nbsp;&nbsp;<span style="color:var(--amber);">selama</span> i ≤ 5 <span style="color:var(--amber);">lakukan</span><br/>
+        <span style="color:var(--text-low);">3</span>&nbsp;&nbsp;&nbsp;&nbsp;tampilkan i<br/>
+        <span style="color:var(--text-low);">4</span>&nbsp;&nbsp;&nbsp;&nbsp;i ← i + 1<br/>
+        <span style="color:var(--text-low);">5</span>&nbsp;&nbsp;<span style="color:var(--amber);">akhir selama</span>
+      </div>
+      <p style="margin-top:4%; font-family:var(--font-mono); font-size:clamp(10px,0.88vw,13px); color:var(--text-low);">Output: 1 2 3 4 5</p>
+    </div>
+    <div style="flex:0.85; display:flex; flex-direction:column; align-items:center; gap:6px;">
+      ${flowBox('i ← 1','#fbbf24')}
+      ${flowArrow('#fbbf24')}
+      ${flowDiamond('i ≤ 5 ?')}
+      <span style="font-family:var(--font-mono); font-size:11px; color:var(--amber);">Ya ↓</span>
+      ${flowBox('Tampilkan i, i ← i+1','#fbbf24')}
+      <svg width="160" height="34" viewBox="0 0 160 34"><path d="M70,4 C140,4 140,30 70,30" fill="none" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrloop)"/><defs><marker id="arrloop" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#fbbf24"/></marker></defs></svg>
+      <span style="font-family:var(--font-mono); font-size:10px; color:var(--text-low);">(kembali ke pengecekan kondisi)</span>
+    </div>
+  </div>
+</div>
+`);
+
+// ---------- SLIDE 9 : INTERAKTIF — KUIS PILIHAN GANDA ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+  <div class="eyebrow">Aktivitas Interaktif 2 · Kuis Pilihan Ganda</div>
+  <h2 class="slide-title">Struktur apa yang digunakan di sini?</h2>
+  <div class="glass-card" style="margin-top:1.6%; padding:2.2% 3%; font-family:var(--font-mono); font-size:clamp(11px,1vw,14px); line-height:1.85;">
+    <span style="color:var(--text-low);">1</span>&nbsp;&nbsp;jumlah ← 0<br/>
+    <span style="color:var(--text-low);">2</span>&nbsp;&nbsp;<span style="color:var(--amber);">untuk</span> i <span style="color:var(--amber);">dari</span> 1 <span style="color:var(--amber);">sampai</span> 10<br/>
+    <span style="color:var(--text-low);">3</span>&nbsp;&nbsp;&nbsp;&nbsp;jumlah ← jumlah + i<br/>
+    <span style="color:var(--text-low);">4</span>&nbsp;&nbsp;<span style="color:var(--amber);">akhir untuk</span><br/>
+    <span style="color:var(--text-low);">5</span>&nbsp;&nbsp;tampilkan jumlah
+  </div>
+
+  <div id="mcq-options" style="display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-top:2%;">
+    <button class="mcq-opt nav-btn" data-correct="false" style="text-align:left; padding:1.1em 1.3em; font-size:clamp(11px,0.95vw,14px);">A. Sekuensial</button>
+    <button class="mcq-opt nav-btn" data-correct="false" style="text-align:left; padding:1.1em 1.3em; font-size:clamp(11px,0.95vw,14px);">B. Percabangan</button>
+    <button class="mcq-opt nav-btn" data-correct="true" style="text-align:left; padding:1.1em 1.3em; font-size:clamp(11px,0.95vw,14px);">C. Perulangan</button>
+    <button class="mcq-opt nav-btn" data-correct="false" style="text-align:left; padding:1.1em 1.3em; font-size:clamp(11px,0.95vw,14px);">D. Rekursi</button>
+  </div>
+  <div id="mcq-feedback" style="margin-top:1.6%; min-height:28px; font-family:var(--font-mono); font-size:clamp(11px,0.95vw,14px);"></div>
+</div>
+`);
+
+// ---------- SLIDE 10 : DARI ALGORITMA KE KODE PROGRAM ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+  <div class="eyebrow">03 · Penerapan</div>
+  <h2 class="slide-title">Dari <span class="accent-text">algoritma</span> menuju <span class="accent-text">kode program</span></h2>
+  <p class="lead" style="margin-top:0.6%;">Algoritma yang sama bisa dituliskan ke berbagai bahasa pemrograman. Klik tab untuk membandingkan.</p>
+
+  <div style="display:flex; gap:8px; margin-top:2%;">
+    <button class="lang-tab nav-btn" data-lang="pseudo" style="padding:0.6em 1.2em;">Pseudokode</button>
+    <button class="lang-tab nav-btn" data-lang="python" style="padding:0.6em 1.2em;">Python</button>
+    <button class="lang-tab nav-btn" data-lang="blockly" style="padding:0.6em 1.2em;">Blok Visual</button>
+  </div>
+
+  <div class="glass-card" style="margin-top:1.6%; padding:2.4% 3%; min-height:38%; font-family:var(--font-mono); font-size:clamp(11px,1vw,14px); line-height:1.85;">
+    <div id="lang-content"></div>
+  </div>
+</div>
+`);
+
+// ---------- SLIDE 11 : TRUE/FALSE — CEK PEMAHAMAN ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+  <div class="eyebrow">Aktivitas Interaktif 3 · Benar atau Salah</div>
+  <h2 class="slide-title">Uji pemahamanmu</h2>
+  <p class="lead" style="margin-top:0.4%;">Tentukan apakah pernyataan berikut Benar atau Salah, lalu lihat skor akhirmu.</p>
+
+  <div id="tf-container" style="margin-top:1.8%; display:flex; flex-direction:column; gap:12px;"></div>
+  <div id="tf-result" style="margin-top:1.6%; font-family:var(--font-mono); font-size:clamp(12px,1.05vw,15px); text-align:center;"></div>
+</div>
+`);
+
+// ---------- SLIDE 12 : RINGKASAN & PENUTUP ----------
+SLIDES.push(`
+<div class="slide-inner" style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+  <div class="eyebrow">Ringkasan</div>
+  <h2 class="slide-title">Yang sudah kamu pelajari <span class="accent-text">hari ini</span></h2>
+
+  <div style="display:flex; flex-direction:column; gap:10px; margin-top:2%;">
+    <div style="display:flex; gap:12px; align-items:center;">
+      <span style="color:var(--cyan); font-size:18px;">✓</span>
+      <span style="font-size:clamp(11.5px,1vw,15px); color:var(--text-mid);">Algoritma adalah <b style="color:var(--text-hi);">langkah logis, terurut, dan berhingga</b> untuk memecahkan masalah.</span>
+    </div>
+    <div style="display:flex; gap:12px; align-items:center;">
+      <span style="color:var(--violet); font-size:18px;">✓</span>
+      <span style="font-size:clamp(11.5px,1vw,15px); color:var(--text-mid);">Tiga struktur dasar: <b style="color:var(--text-hi);">sekuensial, percabangan, dan perulangan</b>.</span>
+    </div>
+    <div style="display:flex; gap:12px; align-items:center;">
+      <span style="color:var(--amber); font-size:18px;">✓</span>
+      <span style="font-size:clamp(11.5px,1vw,15px); color:var(--text-mid);">Algoritma dapat diterapkan dalam <b style="color:var(--text-hi);">flowchart maupun kode program</b> nyata.</span>
+    </div>
+    <div style="display:flex; gap:12px; align-items:center;">
+      <span style="color:var(--rose); font-size:18px;">✓</span>
+      <span style="font-size:clamp(11.5px,1vw,15px); color:var(--text-mid);">Algoritma adalah <b style="color:var(--text-hi);">fondasi sistem kecerdasan artifisial</b> di masa depan.</span>
+    </div>
+  </div>
+
+  <div class="glass-card" style="margin-top:2.6%; padding:2.2% 2.8%; display:flex; align-items:center; justify-content:space-between; gap:20px;">
+    <div>
+      <p style="font-size:clamp(12px,1.05vw,15px); color:var(--text-hi); font-weight:600;">Skor aktivitasmu</p>
+      <p style="font-family:var(--font-mono); font-size:clamp(10px,0.88vw,13px); color:var(--text-low); margin-top:4px;">Akumulasi dari seluruh aktivitas interaktif di modul ini.</p>
+    </div>
+    <div id="final-score" style="font-family:var(--font-mono); font-size:clamp(22px,2.2vw,34px); color:var(--cyan); font-weight:700;">–</div>
+  </div>
+
+  <p style="margin-top:2%; font-size:clamp(10.5px,0.92vw,13px); color:var(--text-low); text-align:center;">
+    Disusun oleh Ani Rahmawati, S.Kom — Mata Pelajaran Koding dan Kecerdasan Artifisial, Fase E
+  </p>
+</div>
+`);
+
+// =====================================================================
+// Helper functions to build flowchart pieces (used in template strings)
+// =====================================================================
+function flowBox(text, color, shape){
+  if(shape === 'oval'){
+    return `<div style="font-family:var(--font-mono); font-size:clamp(10px,0.85vw,12.5px); color:${color}; border:1.5px solid ${color}; border-radius:999px; padding:0.45em 1.3em; text-align:center; background:${color}14;">${text}</div>`;
+  }
+  return `<div style="font-family:var(--font-mono); font-size:clamp(10px,0.85vw,12.5px); color:${color}; border:1.5px solid ${color}; border-radius:6px; padding:0.5em 1.2em; text-align:center; background:${color}14; min-width:120px;">${text}</div>`;
+}
+function flowArrow(color){
+  color = color || '#5eead4';
+  return `<svg width="2" height="16"><line x1="1" y1="0" x2="1" y2="14" stroke="${color}" stroke-width="2"/></svg><svg width="10" height="6"><polygon points="5,6 0,0 10,0" fill="${color}"/></svg>`.replace('</svg><svg','</svg> <svg');
+}
+function flowDiamond(text){
+  return `<svg width="170" height="64" viewBox="0 0 170 64">
+    <polygon points="85,4 165,32 85,60 5,32" fill="#a78bfa14" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="85" y="36" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#eef2ff">${text}</text>
+  </svg>`;
+}
+
+</script>
+<script>
+// =====================================================================
+// APP LOGIC — navigation + interactivity for MPI Algoritma
+// =====================================================================
+
+let current = 0;
+let score = { seq: null, mcq: null, tf: null }; // null = belum dikerjakan, else 0..max
+
+const root = document.getElementById('slides-root');
+const dotsWrap = document.getElementById('slide-dots');
+const counterEl = document.getElementById('slide-counter');
+const progressFill = document.getElementById('progress-fill');
+const btnPrev = document.getElementById('btn-prev');
+const btnNext = document.getElementById('btn-next');
+
+function pad2(n){ return n.toString().padStart(2,'0'); }
+
+function buildSlides(){
+  SLIDES.forEach((html, i) => {
+    const div = document.createElement('div');
+    div.className = 'slide' + (i === 0 ? ' active' : '');
+    div.id = 'slide-' + i;
+    div.innerHTML = html;
+    root.appendChild(div);
+  });
+  // dots
+  SLIDES.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot-item' + (i === 0 ? ' current' : '');
+    d.addEventListener('click', () => goTo(i));
+    dotsWrap.appendChild(d);
+  });
+  updateChrome();
+}
+
+function updateChrome(){
+  counterEl.textContent = `${pad2(current+1)} / ${pad2(SLIDES.length)}`;
+  progressFill.style.width = `${((current+1)/SLIDES.length)*100}%`;
+  btnPrev.disabled = current === 0;
+  btnNext.disabled = current === SLIDES.length - 1;
+  [...dotsWrap.children].forEach((d, i) => {
+    d.classList.toggle('current', i === current);
+    d.classList.toggle('done', i < current);
+  });
+}
+
+function goTo(index){
+  if(index < 0 || index >= SLIDES.length || index === current) return;
+  const old = document.getElementById('slide-' + current);
+  const next = document.getElementById('slide-' + index);
+  old.classList.remove('active');
+  next.classList.add('active');
+  current = index;
+  updateChrome();
+  initSlideInteractivity(current);
+  // reveal animation reset
+  requestAnimationFrame(() => {
+    next.querySelectorAll('.reveal').forEach((el, i) => {
+      setTimeout(() => el.classList.add('shown'), 150 + i*100);
+    });
+  });
+}
+
+btnPrev.addEventListener('click', () => goTo(current - 1));
+btnNext.addEventListener('click', () => goTo(current + 1));
+
+document.addEventListener('keydown', (e) => {
+  if(e.key === 'ArrowRight') goTo(current + 1);
+  if(e.key === 'ArrowLeft') goTo(current - 1);
+});
+
+// =====================================================================
+// SLIDE-SPECIFIC INTERACTIVITY
+// =====================================================================
+function initSlideInteractivity(index){
+  if(index === 1) initTujuanReveal();
+  if(index === 3) initSeqGame();
+  if(index === 4) initStructCards();
+  if(index === 8) initMcq();
+  if(index === 9) initLangTabs();
+  if(index === 10) initTrueFalse();
+  if(index === 11) initFinalScore();
+}
+
+// ---- Slide 2: tujuan reveal ----
+function initTujuanReveal(){
+  const el = document.getElementById('tp-extra');
+  if(el) setTimeout(() => el.classList.add('shown'), 400);
+}
+
+// ---- Slide 4: drag/click sequence game ----
+const SEQ_ITEMS = [
+  { id: 1, label: 'Tekan tombol power' },
+  { id: 2, label: 'Tunggu proses booting' },
+  { id: 3, label: 'Masukkan kata sandi' },
+  { id: 4, label: 'Komputer siap digunakan' },
+];
+let seqState = { picked: [], done: false };
+
+function initSeqGame(){
+  seqState = { picked: [], done: false };
+  const pool = document.getElementById('seq-pool');
+  const feedback = document.getElementById('seq-feedback');
+  const resetBtn = document.getElementById('seq-reset');
+  if(!pool) return;
+  feedback.textContent = '';
+  resetBtn.style.display = 'none';
+
+  const shuffled = [...SEQ_ITEMS].sort(() => Math.random() - 0.5);
+  pool.innerHTML = '';
+  shuffled.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'glass-card seq-card';
+    card.dataset.id = item.id;
+    card.style.cssText = `padding:1.1em 1.4em; cursor:pointer; min-width:180px; text-align:center; font-size:clamp(11px,0.95vw,14px); color:var(--text-hi); position:relative; transition:all .2s ease;`;
+    card.innerHTML = `<span class="seq-order" style="position:absolute; top:-10px; left:-10px; width:24px; height:24px; border-radius:50%; background:var(--cyan); color:#06251f; font-family:var(--font-mono); font-weight:700; font-size:12px; display:none; align-items:center; justify-content:center;"></span>${item.label}`;
+    card.addEventListener('click', () => pickSeqCard(card, item.id));
+    pool.appendChild(card);
+  });
+
+  resetBtn.onclick = () => initSeqGame();
+}
+
+function pickSeqCard(card, id){
+  if(seqState.done || card.classList.contains('picked')) return;
+  seqState.picked.push(id);
+  card.classList.add('picked');
+  card.style.opacity = '0.55';
+  card.style.borderColor = 'var(--cyan)';
+  const orderBadge = card.querySelector('.seq-order');
+  orderBadge.style.display = 'flex';
+  orderBadge.textContent = seqState.picked.length;
+
+  if(seqState.picked.length === SEQ_ITEMS.length){
+    seqState.done = true;
+    const correct = JSON.stringify(seqState.picked) === JSON.stringify(SEQ_ITEMS.map(i => i.id));
+    const feedback = document.getElementById('seq-feedback');
+    const resetBtn = document.getElementById('seq-reset');
+    score.seq = correct ? 1 : 0;
+    if(correct){
+      feedback.innerHTML = `<span style="color:var(--cyan);">✓ Tepat sekali! Urutan algoritma sudah benar.</span>`;
+    } else {
+      feedback.innerHTML = `<span style="color:var(--rose);">✗ Belum tepat. Urutan yang benar: Tekan tombol power → Tunggu booting → Masukkan kata sandi → Siap digunakan.</span>`;
+    }
+    resetBtn.style.display = 'inline-flex';
+  }
+}
+
+// ---- Slide 5: struct cards jump navigation ----
+function initStructCards(){
+  document.querySelectorAll('.struct-card').forEach(card => {
+    card.onclick = () => goTo(parseInt(card.dataset.target));
+  });
+}
+
+// ---- Slide 9: MCQ ----
+function initMcq(){
+  const opts = document.querySelectorAll('.mcq-opt');
+  const feedback = document.getElementById('mcq-feedback');
+  feedback.textContent = '';
+  opts.forEach(btn => {
+    btn.disabled = false;
+    btn.style.borderColor = 'var(--line)';
+    btn.style.color = 'var(--text-mid)';
+    btn.onclick = () => {
+      if(btn.dataset.locked) return;
+      opts.forEach(b => b.dataset.locked = 'true');
+      const isCorrect = btn.dataset.correct === 'true';
+      score.mcq = isCorrect ? 1 : 0;
+      opts.forEach(b => {
+        if(b.dataset.correct === 'true'){
+          b.style.borderColor = 'var(--cyan)';
+          b.style.color = 'var(--cyan)';
+        } else if(b === btn){
+          b.style.borderColor = 'var(--rose)';
+          b.style.color = 'var(--rose)';
+        }
+      });
+      feedback.innerHTML = isCorrect
+        ? `<span style="color:var(--cyan);">✓ Benar! Pengulangan "untuk i dari 1 sampai 10" adalah struktur perulangan.</span>`
+        : `<span style="color:var(--rose);">✗ Belum tepat. Kunci: blok "untuk ... sampai ..." menandakan perulangan (loop).</span>`;
+    };
+  });
+}
+
+// ---- Slide 10: language tabs ----
+const LANG_CONTENT = {
+  pseudo: `<span style="color:var(--text-low);">1</span>&nbsp;&nbsp;jumlah ← 0<br/>
+<span style="color:var(--text-low);">2</span>&nbsp;&nbsp;<span style="color:var(--amber);">untuk</span> i <span style="color:var(--amber);">dari</span> 1 <span style="color:var(--amber);">sampai</span> 5<br/>
+<span style="color:var(--text-low);">3</span>&nbsp;&nbsp;&nbsp;&nbsp;jumlah ← jumlah + i<br/>
+<span style="color:var(--text-low);">4</span>&nbsp;&nbsp;<span style="color:var(--amber);">akhir untuk</span><br/>
+<span style="color:var(--text-low);">5</span>&nbsp;&nbsp;tampilkan jumlah`,
+  python: `<span style="color:var(--violet);">jumlah</span> = 0<br/>
+<span style="color:#fb7185;">for</span> i <span style="color:#fb7185;">in</span> range(1, 6):<br/>
+&nbsp;&nbsp;&nbsp;&nbsp;jumlah += i<br/><br/>
+print(jumlah)&nbsp;&nbsp;<span style="color:var(--text-low);"># keluaran: 15</span>`,
+  blockly: `<div style="display:flex; flex-direction:column; gap:8px;">
+    <div style="background:#5eead422; border:1.5px solid #5eead4; border-radius:6px; padding:0.5em 1em; width:fit-content; color:#5eead4;">set <b>jumlah</b> = 0</div>
+    <div style="background:#fbbf2422; border:1.5px solid #fbbf24; border-radius:6px; padding:0.5em 1em; width:fit-content; color:#fbbf24;">repeat <b>i</b> from 1 to 5
+      <div style="background:#a78bfa22; border:1.5px solid #a78bfa; border-radius:6px; padding:0.5em 1em; margin-top:6px; margin-left:1.4em; color:#a78bfa;">change <b>jumlah</b> by <b>i</b></div>
+    </div>
+    <div style="background:#fb718522; border:1.5px solid #fb7185; border-radius:6px; padding:0.5em 1em; width:fit-content; color:#fb7185;">show <b>jumlah</b></div>
+  </div>`
+};
+
+function initLangTabs(){
+  const tabs = document.querySelectorAll('.lang-tab');
+  const content = document.getElementById('lang-content');
+  function setActive(lang){
+    tabs.forEach(t => {
+      const active = t.dataset.lang === lang;
+      t.style.borderColor = active ? 'var(--cyan)' : 'var(--line)';
+      t.style.color = active ? 'var(--cyan)' : 'var(--text-mid)';
+    });
+    content.innerHTML = LANG_CONTENT[lang];
+  }
+  tabs.forEach(t => t.onclick = () => setActive(t.dataset.lang));
+  setActive('pseudo');
+}
+
+// ---- Slide 11: True/False quiz ----
+const TF_ITEMS = [
+  { text: 'Algoritma boleh memiliki langkah yang tidak pernah berakhir (infinite).', answer: false },
+  { text: 'Struktur percabangan digunakan untuk membuat keputusan berdasarkan kondisi.', answer: true },
+  { text: 'Flowchart adalah salah satu cara memvisualisasikan algoritma.', answer: true },
+  { text: 'Algoritma hanya bisa diterapkan dalam satu bahasa pemrograman saja.', answer: false },
+];
+let tfAnswered = 0;
+let tfCorrect = 0;
+
+function initTrueFalse(){
+  tfAnswered = 0; tfCorrect = 0;
+  const wrap = document.getElementById('tf-container');
+  const result = document.getElementById('tf-result');
+  result.textContent = '';
+  wrap.innerHTML = '';
+
+  TF_ITEMS.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.className = 'glass-card';
+    row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; padding:1.1em 1.6em; gap:16px;';
+    row.innerHTML = `
+      <span style="font-size:clamp(11px,0.95vw,14px); color:var(--text-hi); flex:1;">${idx+1}. ${item.text}</span>
+      <div style="display:flex; gap:8px; flex-shrink:0;">
+        <button class="nav-btn tf-btn" data-val="true" style="padding:0.45em 1em;">Benar</button>
+        <button class="nav-btn tf-btn" data-val="false" style="padding:0.45em 1em;">Salah</button>
+      </div>
+    `;
+    wrap.appendChild(row);
+    const btns = row.querySelectorAll('.tf-btn');
+    btns.forEach(b => {
+      b.onclick = () => {
+        if(row.dataset.locked) return;
+        row.dataset.locked = 'true';
+        const chosen = b.dataset.val === 'true';
+        const correct = chosen === item.answer;
+        tfAnswered++;
+        if(correct) tfCorrect++;
+        btns.forEach(bb => {
+          const bbVal = bb.dataset.val === 'true';
+          if(bbVal === item.answer){
+            bb.style.borderColor = 'var(--cyan)'; bb.style.color='var(--cyan)';
+          } else if(bb === b){
+            bb.style.borderColor = 'var(--rose)'; bb.style.color='var(--rose)';
+          }
+        });
+        if(tfAnswered === TF_ITEMS.length){
+          score.tf = tfCorrect;
+          result.innerHTML = `Skor kamu: <span style="color:var(--cyan);">${tfCorrect} / ${TF_ITEMS.length}</span> benar 🎉`;
+        }
+      };
+    });
+  });
+}
+
+// ---- Slide 12: final score aggregate ----
+function initFinalScore(){
+  const el = document.getElementById('final-score');
+  if(!el) return;
+  let total = 0, max = 0;
+  if(score.seq !== null){ total += score.seq; max += 1; }
+  if(score.mcq !== null){ total += score.mcq; max += 1; }
+  if(score.tf !== null){ total += score.tf; max += TF_ITEMS.length; }
+  el.textContent = max > 0 ? `${total} / ${max}` : '–';
+}
+
+// =====================================================================
+// INIT
+// =====================================================================
+buildSlides();
+initSlideInteractivity(0);
+
+</script>
+</body>
+</html>
